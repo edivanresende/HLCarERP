@@ -1596,6 +1596,10 @@ def editar_cliente(id):
         cliente.whatsapp = request.form.get("whatsapp")
         cliente.email = request.form.get("email")
         cliente.endereco = request.form.get("endereco")
+        cliente.cidade = request.form.get("cidade")
+        cliente.estado = request.form.get("estado")
+        cliente.observacoes = request.form.get("observacoes")
+        
         if data_nasc:
             try:
                 cliente.data_nascimento = datetime.strptime(data_nasc, "%Y-%m-%d").date()
@@ -1604,7 +1608,7 @@ def editar_cliente(id):
         db.session.commit()
         return redirect("/clientes")
 
-    return render_template("editar_cliente.html", cliente=cliente)
+    return render_template("novo_cliente.html", cliente=cliente)
 
 
 @app.route("/clientes/excluir/<int:id>")
