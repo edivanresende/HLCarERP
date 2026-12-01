@@ -794,7 +794,7 @@ class ChecklistVeiculo(db.Model):
     __tablename__ = "checklist_veiculo"
 
     id = db.Column(db.Integer, primary_key=True)
-    ordem_servico_id = db.Column(db.Integer, db.ForeignKey("ordens_servico.id"), nullable=False)
+    ordem_servico_id = db.Column(db.Integer, db.ForeignKey("ordens_servico.id", ondelete="CASCADE"), nullable=False)
     
     # Itens do checklist
     farois = db.Column(db.String(20), default="OK")          # OK | DANIFICADO | NAO_VERIFICADO
