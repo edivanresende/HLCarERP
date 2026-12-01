@@ -1618,6 +1618,20 @@ def excluir_cliente(id):
     if not eid:
         return redirect("/login")
     cliente = Cliente.query.filter_by(id=id, empresa_id=eid).first_or_404()
+
+    # Pega as ordens do cliente
+    ordens = OrdemServico.query.filter_by(cliente_id=cliente.id).all()
+    for ordem in ordens:
+        OrdemServicoMecanico.query.filter_by(ordem_servico_id=ordem.id).delete()
+        ItemOrdemServico.query.filter_by(ordem_servico_id=ordem.id).delete()
+        Agendamento.query.filter_by(ordem_servico_id=ordem.id).delete()
+        ChecklistVeiculo.query.filter_by(ordem_servico_id=ordem.id).delete()
+        db.session.delete(ordem)
+
+    # Apaga veículos e lembretes do cliente
+    Veiculo.query.filter_by(cliente_id=cliente.id).delete()
+    LembreteEnvio.query.filter_by(cliente_id=cliente.id).delete()
+
     db.session.delete(cliente)
     db.session.commit()
     return redirect("/clientes")
