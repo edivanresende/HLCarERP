@@ -1599,7 +1599,7 @@ def editar_cliente(id):
         cliente.cidade = request.form.get("cidade")
         cliente.estado = request.form.get("estado")
         cliente.observacoes = request.form.get("observacoes")
-        
+
         if data_nasc:
             try:
                 cliente.data_nascimento = datetime.strptime(data_nasc, "%Y-%m-%d").date()
@@ -2499,6 +2499,7 @@ def excluir_ordem(id):
     OrdemServicoMecanico.query.filter_by(ordem_servico_id=ordem.id).delete()
     ItemOrdemServico.query.filter_by(ordem_servico_id=ordem.id).delete()
     Agendamento.query.filter_by(ordem_servico_id=ordem.id).delete()
+    ChecklistVeiculo.query.filter_by(ordem_servico_id=ordem.id).delete()
 
     db.session.delete(ordem)
     db.session.commit()
