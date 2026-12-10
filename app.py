@@ -2349,7 +2349,7 @@ def editar_ordem(id):
         custos = request.form.getlist("item_custo")
 
         n = max(len(produtos_ids), len(tipos), len(descricoes), len(qtds), len(valores_unit))
-        pagos_item = request.form.getlist("item_pago")        pagos_item = request.form.getlist("item_pago")
+        pagos_item = request.form.getlist("item_pago")
         for i in range(n):
             try:
                 tipo = (tipos[i] if i < len(tipos) else "ESTOQUE") or "ESTOQUE"
