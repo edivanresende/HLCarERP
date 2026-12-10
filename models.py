@@ -409,7 +409,7 @@ class MovimentacaoEstoque(db.Model):
     produto_id = db.Column(db.Integer, db.ForeignKey("produtos.id"), nullable=False, index=True)
     compra_id = db.Column(db.Integer, db.ForeignKey("compras.id"))
     ordem_servico_id = db.Column(db.Integer, db.ForeignKey("ordens_servico.id"))
-    tipo = db.Column(db.String(20), nullable=False)                 # <-- adiciona esta linha
+    tipo = db.Column(db.String(20), nullable=False)
     tipo_movimento = db.Column(db.String(20), nullable=False)
     origem = db.Column(db.String(30), nullable=False)
     quantidade = db.Column(Numeric(18, 3), nullable=False)
@@ -500,6 +500,7 @@ class OrdemServico(db.Model):
     desconto = db.Column(Numeric(18, 2), default=0)
     acrescimo = db.Column(Numeric(18, 2), default=0)
     valor_total = db.Column(Numeric(18, 2), default=0)
+    valor_adiantamento = db.Column(Numeric(18, 2), default=0)
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
     alterado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -538,6 +539,7 @@ class ItemOrdemServico(db.Model):
     desconto = db.Column(Numeric(18, 2), default=0)
     valor_total = db.Column(Numeric(18, 2), default=0)
     observacoes = db.Column(db.Text)
+    pago = db.Column(db.Boolean, default=False)
 
     ordem_servico = db.relationship("OrdemServico", back_populates="itens")
     produto = db.relationship("Produto")
@@ -690,6 +692,7 @@ class OrdemServicoMecanico(db.Model):
     aliquota_imposto = db.Column(db.Float, default=10.0)
     base_comissao = db.Column(db.Float, default=0)
     valor_comissao = db.Column(db.Float, default=0)
+    pago = db.Column(db.Boolean, default=False)
 
     ordem_servico = db.relationship("OrdemServico", backref="mecanicos_os")
     mecanico = db.relationship("Mecanico", backref="ordens_mecanico")
@@ -867,4 +870,3 @@ class EventoOS(db.Model):
     tipo = db.Column(db.String(30))
     texto = db.Column(db.String(200))
     criado_em = db.Column(db.DateTime, default=datetime.utcnow)
-    

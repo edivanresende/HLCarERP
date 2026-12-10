@@ -115,6 +115,7 @@
                                     <th style="width:200px">Mecânico</th>
                                     <th style="width:140px">Tempo (h / min)</th>
                                     <th style="width:130px">Valor (R$)</th>
+                                    <th style="width:60px" class="text-center">PG</th>
                                     <th style="width:50px"></th>
                                 </tr>
                             </thead>
@@ -123,6 +124,7 @@
                                 <tr>
                                     <td colspan="3" class="text-end text-secondary">Total serviços</td>
                                     <td><strong id="total-servicos-label">R$ 0,00</strong></td>
+                                    <td></td>
                                     <td></td>
                                 </tr>
                             </tfoot>
@@ -164,14 +166,19 @@
                                     <th style="width:110px">Custo</th>
                                     <th style="width:110px">Valor unit.</th>
                                     <th style="width:110px">Total</th>
+                                    <th style="width:60px" class="text-center">PG</th>
                                     <th style="width:50px"></th>
                                 </tr>
                             </thead>
                             <tbody id="corpo-pecas"></tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="5" class="text-end text-secondary">Total peças</td>
+                                    <td colspan="2" class="text-end text-secondary">Totais</td>
+                                    <td class="text-center"><strong id="total-qtd-label">0</strong></td>
+                                    <td class="text-end"><strong id="total-custo-label">R$ 0,00</strong></td>
+                                    <td></td>
                                     <td><strong id="total-pecas-label">R$ 0,00</strong></td>
+                                    <td></td>
                                     <td></td>
                                 </tr>
                             </tfoot>
@@ -180,7 +187,7 @@
                     <input type="hidden" name="valor_pecas" id="valor_pecas" value="0">
                 </div>
 
-                <div class="col-md-4 mb-3">
+                <div class="col-md-3 mb-3">
                     <label class="text-secondary">Desconto</label>
                     <input type="number" step="0.01" name="desconto" id="desconto"
                            class="form-control bg-dark text-white border-secondary"
@@ -188,9 +195,22 @@
                            oninput="recalcularTotais()">
                 </div>
 
-                <div class="col-md-4 mb-3">
+                <div class="col-md-3 mb-3">
+                    <label class="text-secondary">Adiantamento</label>
+                    <input type="number" step="0.01" name="adiantamento" id="adiantamento"
+                           class="form-control bg-dark text-white border-secondary"
+                           value="{{ '%.2f'|format(ordem.valor_adiantamento or 0) }}"
+                           oninput="recalcularTotais()">
+                </div>
+
+                <div class="col-md-3 mb-3">
                     <label class="text-secondary">Total da OS</label>
                     <div class="form-control bg-dark text-success border-secondary fw-bold" id="total-os-label">R$ 0,00</div>
+                </div>
+
+                <div class="col-md-3 mb-3">
+                    <label class="text-secondary">Saldo a pagar</label>
+                    <div class="form-control bg-dark text-warning border-secondary fw-bold" id="saldo-label">R$ 0,00</div>
                 </div>
 
             </div>
@@ -231,7 +251,8 @@
     "desc": {{ (s.descricao_servico or "")|tojson }},
     "mecanico_id": {{ s.mecanico_id or 0 }},
     "duracao": {{ s.duracao_estimada_min or 40 }},
-    "valor": {{ (s.valor_negociado or 0)|float }}
+    "valor": {{ (s.valor_negociado or 0)|float }},
+    "pago": {{ (s.pago or false)|tojson }}
   }{% if not loop.last %},{% endif %}
 {% endfor %}
 ]
@@ -246,7 +267,8 @@
     "descricao": {{ (it.descricao or "")|tojson }},
     "qtd": {{ (it.quantidade or 1)|float }},
     "valor_compra": {{ (it.valor_parceiro or it.custo_unitario or 0)|float }},
-    "valor_unit": {{ (it.valor_unitario or 0)|float }}
+    "valor_unit": {{ (it.valor_unitario or 0)|float }},
+    "pago": {{ (it.pago or false)|tojson }}
   }{% if not loop.last %},{% endif %}
 {% endfor %}
 ]
@@ -292,6 +314,7 @@ function adicionarServico(dados) {
         '<span class="text-secondary small">m</span></div></td>' +
         '<td><input type="number" name="servico_valor" value="' + (d.valor || 0) + '" min="0" step="0.01" ' +
         'class="form-control form-control-sm bg-dark text-white border-secondary" oninput="recalcularTotais()"></td>' +
+        '<td class="text-center"><input type="checkbox" name="servico_pago" value="1" ' + (d.pago ? 'checked' : '') + '></td>' +
         '<td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removerServico(' + id + ')"><i class="fa fa-times"></i></button></td>';
     document.getElementById('corpo-servicos').appendChild(tr);
     recalcularTotais();
@@ -344,6 +367,7 @@ function adicionarPeca(origem, dados) {
         '<td><input type="number" name="item_valor_unit" id="item_vu_' + id + '" value="' + (d.valor_unit || 0) + '" min="0" step="0.01" ' +
         'class="form-control form-control-sm bg-dark text-white border-secondary" oninput="recalcularLinha(' + id + ')"></td>' +
         '<td><span id="item_total_' + id + '">R$ 0,00</span></td>' +
+        '<td class="text-center"><input type="checkbox" name="item_pago" value="1" ' + (d.pago ? 'checked' : '') + '></td>' +
         '<td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removerPeca(' + id + ')"><i class="fa fa-times"></i></button></td>';
 
     document.getElementById('corpo-pecas').appendChild(tr);
@@ -376,20 +400,36 @@ function removerPeca(id) {
 
 function recalcularTotais() {
     let totalPecas = 0;
+    let totalCusto = 0;
+    let totalQtd = 0;
+
     document.querySelectorAll('#corpo-pecas tr').forEach(function (row) {
-        const qtd = parseFloat(row.querySelector('[name="item_qtd"]').value || 0);
-        const vu = parseFloat(row.querySelector('[name="item_valor_unit"]').value || 0);
+        const qtd = parseFloat(row.querySelector('[name="item_qtd"]')?.value || 0);
+        const vu = parseFloat(row.querySelector('[name="item_valor_unit"]')?.value || 0);
+        const custo = parseFloat(row.querySelector('[name="item_valor_compra"]')?.value || 0);
         totalPecas += qtd * vu;
+        totalCusto += qtd * custo;
+        totalQtd += qtd;
     });
+
     let totalServicos = 0;
     document.querySelectorAll('[name="servico_valor"]').forEach(function (input) {
         totalServicos += parseFloat(input.value || 0);
     });
-    const desconto = parseFloat(document.getElementById('desconto').value || 0);
+
+    const desconto = parseFloat(document.getElementById('desconto')?.value || 0);
+    const adiantamento = parseFloat(document.getElementById('adiantamento')?.value || 0);
+
+    const totalOS = totalServicos + totalPecas - desconto;
+    const saldo = totalOS - adiantamento;
+
     document.getElementById('valor_pecas').value = totalPecas.toFixed(2);
     document.getElementById('total-pecas-label').textContent = formatMoney(totalPecas);
     document.getElementById('total-servicos-label').textContent = formatMoney(totalServicos);
-    document.getElementById('total-os-label').textContent = formatMoney(totalServicos + totalPecas - desconto);
+    document.getElementById('total-os-label').textContent = formatMoney(totalOS);
+    document.getElementById('total-qtd-label').textContent = totalQtd.toFixed(2).replace('.', ',');
+    document.getElementById('total-custo-label').textContent = formatMoney(totalCusto);
+    document.getElementById('saldo-label').textContent = formatMoney(saldo);
 }
 
 document.addEventListener('DOMContentLoaded', function () {

@@ -584,6 +584,31 @@ def corrigir_colunas_banco():
             print("Erro mecanicos:", e)
 
 
+        # ========== NOVOS CAMPOS ADIANTAMENTO E PAGO ==========
+        try:
+            result = db.session.execute(text("PRAGMA table_info(ordens_servico)")).fetchall()
+            colunas = [row[1] for row in result]
+            if "valor_adiantamento" not in colunas:
+                db.session.execute(text("ALTER TABLE ordens_servico ADD COLUMN valor_adiantamento NUMERIC(18,2) DEFAULT 0"))
+                print("✅ ordens_servico.valor_adiantamento adicionada")
+
+            result = db.session.execute(text("PRAGMA table_info(itens_ordem_servico)")).fetchall()
+            colunas = [row[1] for row in result]
+            if "pago" not in colunas:
+                db.session.execute(text("ALTER TABLE itens_ordem_servico ADD COLUMN pago BOOLEAN DEFAULT 0"))
+                print("✅ itens_ordem_servico.pago adicionada")
+
+            result = db.session.execute(text("PRAGMA table_info(ordem_servico_mecanicos)")).fetchall()
+            colunas = [row[1] for row in result]
+            if "pago" not in colunas:
+                db.session.execute(text("ALTER TABLE ordem_servico_mecanicos ADD COLUMN pago BOOLEAN DEFAULT 0"))
+                print("✅ ordem_servico_mecanicos.pago adicionada")
+
+            db.session.commit()
+        except Exception as e:
+            print("Erro ao adicionar colunas adiantamento/pago:", e)
+            db.session.rollback()        
+        
         db.session.commit()
         print("✅ Tabelas verificadas e corrigidas")
     except Exception as e:
@@ -1949,6 +1974,7 @@ def nova_ordem():
     if request.method == "POST":
         valor_pecas = float(request.form.get("valor_pecas") or 0)
         desconto = float(request.form.get("desconto") or 0)
+        adiantamento = float(request.form.get("adiantamento") or 0)
 
         descs = request.form.getlist("servico_desc")
         mecs = request.form.getlist("servico_mecanico_id")
@@ -2286,6 +2312,7 @@ def editar_ordem(id):
         ordem.valor_produtos = valor_pecas
         ordem.desconto = desconto
         ordem.valor_total = total
+        ordem.valor_adiantamento = adiantamento
         ordem.status = request.form.get("status") or "ABERTA"
 
         # Remove serviços e peças antigos
@@ -2294,6 +2321,7 @@ def editar_ordem(id):
         db.session.flush()
 
         # Serviços novos
+        pagos_serv = request.form.getlist("servico_pago")
         for d in detalhes:
             m = d["mecanico"]
             perc = float(d.get("comissao") if d.get("comissao") is not None else (m.percentual_comissao or 20))
@@ -2309,6 +2337,7 @@ def editar_ordem(id):
                 base_comissao=base,
                 valor_comissao=comissao,
                 descricao_servico=d["servico"],
+                pago=(detalhes.index(d) < len(pagos_serv) and pagos_serv[detalhes.index(d)] == "1"),
             ))
 
         # Peças novas
@@ -2320,7 +2349,7 @@ def editar_ordem(id):
         custos = request.form.getlist("item_custo")
 
         n = max(len(produtos_ids), len(tipos), len(descricoes), len(qtds), len(valores_unit))
-
+        pagos_item = request.form.getlist("item_pago")        pagos_item = request.form.getlist("item_pago")
         for i in range(n):
             try:
                 tipo = (tipos[i] if i < len(tipos) else "ESTOQUE") or "ESTOQUE"
@@ -2371,10 +2400,11 @@ def editar_ordem(id):
                     tipo_item="PRODUTO",
                     descricao=desc,
                     quantidade=qtd,
-                    custo_unitario=custo,
+                    custo_unitario=valor_compra,
                     valor_parceiro=valor_compra if tipo == "PARCEIRO" else 0,
                     valor_unitario=vu,
                     valor_total=qtd * vu,
+                    pago=(i < len(pagos_item) and pagos_item[i] == "1"),
                 ))
             except Exception as e:
                 print("Erro item OS (edit):", e)
