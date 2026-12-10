@@ -7,3 +7,4 @@ python-dotenv==1.1.1
 reportlab
 qrcode
 gunicorn
+psycopg2-binary
