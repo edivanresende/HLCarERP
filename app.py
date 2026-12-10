@@ -618,7 +618,7 @@ def corrigir_colunas_banco():
 
 with app.app_context():
     db.create_all()
-    corrigir_colunas_banco()
+    # corrigir_colunas_banco()
     criar_admin_se_nao_existir()
 
 
