@@ -5157,7 +5157,7 @@ with app.app_context():
     try:
         db.create_all()
         criar_admin_se_nao_existir()
-        ensure_agenda_extra()
+        # ensure_agenda_extra()
     except Exception as e:
         print("Erro no startup:", e)
         db.session.rollback()
