@@ -5154,7 +5154,10 @@ def nova_categoria_despesa():
             db.session.commit()
     return redirect("/financeiro/categorias")       
 with app.app_context():
+    db.create_all()
+    criar_admin_se_nao_existir()
     ensure_agenda_extra()
+
 if __name__ == "__main__":
     import os
     port = int(os.environ.get("PORT", 5000))
