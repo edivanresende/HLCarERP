@@ -1201,9 +1201,9 @@ def dashboard():
                 agendamentos_amanha.append(item)
 
     except Exception as e:
-        print("Erro no dashboard:", e)
-        db.session.rollback()
-        return "Erro ao carregar dashboard. Tente novamente.", 500
+    print("Erro no dashboard:", e)
+    db.session.rollback()
+    return "Erro ao carregar dashboard. Tente novamente.", 500
 
     return render_template(
         "dashboard.html",
