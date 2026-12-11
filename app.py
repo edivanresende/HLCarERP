@@ -824,7 +824,7 @@ def dashboard():
         os_retrabalho = todas_os.filter(func.upper(OrdemServico.status) == "RETRABALHO").count()
 
     ranking = []
-    try:
+    #try:
         mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
         for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
             mid = vinculo.mecanico_id or 0
