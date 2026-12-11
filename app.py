@@ -675,14 +675,14 @@ def dashboard():
     data_fim = request.args.get("data_fim") or date.today().isoformat()
     from collections import defaultdict
 
-        try:
-            d_ini = datetime.strptime(data_ini, "%Y-%m-%d")
-            d_fim = datetime.strptime(data_fim, "%Y-%m-%d") + timedelta(days=1)
-        except Exception:
-            d_ini = datetime.combine(date.today().replace(day=1), datetime.min.time())
-            d_fim = datetime.now() + timedelta(days=1)
-            data_ini = d_ini.date().isoformat()
-            data_fim = date.today().isoformat()
+    try:
+                d_ini = datetime.strptime(data_ini, "%Y-%m-%d")
+                d_fim = datetime.strptime(data_fim, "%Y-%m-%d") + timedelta(days=1)
+            except Exception:
+                d_ini = datetime.combine(date.today().replace(day=1), datetime.min.time())
+                d_fim = datetime.now() + timedelta(days=1)
+                data_ini = d_ini.date().isoformat()
+                data_fim = date.today().isoformat()
 
         def _f(v):
             try:
