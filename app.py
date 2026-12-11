@@ -669,6 +669,7 @@ def dashboard():
     eid = empresa_atual()
     if not eid:
         return redirect("/login")
+    db.session.rollback()    
     if session.get("usuario_perfil") == "MECANICO":
         return redirect("/ordens")
 
@@ -1190,7 +1191,7 @@ def dashboard():
         agendamentos_hoje=agendamentos_hoje,
         agendamentos_amanha=agendamentos_amanha,
     )
-    
+
 @app.route("/dashboard/mecanicos")
 @login_required
 def dashboard_mecanicos():
