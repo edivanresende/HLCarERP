@@ -60,6 +60,9 @@ app.config.from_object(Config)
 app.secret_key = "hlcar-erp-secret-key-2026-change-me"
 
 db.init_app(app)
+@app.before_request
+def before_request():
+    db.session.rollback()
 # ============================================================
 # COMISSÕES / PAGAMENTO MECÂNICOS
 # ============================================================
