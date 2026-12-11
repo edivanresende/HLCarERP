@@ -675,8 +675,6 @@ def dashboard():
     data_fim = request.args.get("data_fim") or date.today().isoformat()
     from collections import defaultdict
 
-        data_ini = request.args.get("data_ini") or date.today().replace(day=1).isoformat()
-        data_fim = request.args.get("data_fim") or date.today().isoformat()
         try:
             d_ini = datetime.strptime(data_ini, "%Y-%m-%d")
             d_fim = datetime.strptime(data_fim, "%Y-%m-%d") + timedelta(days=1)
