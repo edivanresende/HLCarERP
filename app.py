@@ -671,7 +671,7 @@ def dashboard():
         return redirect("/login")
     if session.get("usuario_perfil") == "MECANICO":
         return redirect("/ordens")
-            data_ini = request.args.get("data_ini") or date.today().replace(day=1).isoformat()
+    data_ini = request.args.get("data_ini") or date.today().replace(day=1).isoformat()
     data_fim = request.args.get("data_fim") or date.today().isoformat()
         from collections import defaultdict
 
