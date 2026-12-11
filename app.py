@@ -836,22 +836,22 @@ def dashboard():
             mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
             if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
                 mapa[mid]["retrabalho"] += 1
-        if not mapa:
-            for o in todas_os.all():
-                mid = getattr(o, "mecanico_id", None) or 0
-                nome = getattr(o, "mecanico", None) or "Sem mecânico"
-                if mid:
-                    mec = Mecanico.query.get(mid)
-                    nome = mec.nome if mec else nome
-                    chave = mid or nome
-                    mapa[chave]["nome"] = nome
-                    mapa[chave]["qtd"] += 1
-                    mapa[chave]["faturamento"] += _f(getattr(o, "valor_total", 0))
-                    if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-                        mapa[chave]["retrabalho"] += 1
-            ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
-        except Exception as e:
-            print("Erro ranking:", e)
+    if not mapa:
+    for o in todas_os.all():
+    mid = getattr(o, "mecanico_id", None) or 0
+    nome = getattr(o, "mecanico", None) or "Sem mecânico"
+    if mid:
+    mec = Mecanico.query.get(mid)
+    nome = mec.nome if mec else nome
+    chave = mid or nome
+    mapa[chave]["nome"] = nome
+    mapa[chave]["qtd"] += 1
+    mapa[chave]["faturamento"] += _f(getattr(o, "valor_total", 0))
+    if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
+    mapa[chave]["retrabalho"] += 1
+    ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
+    except Exception as e:
+    print("Erro ranking:", e)
 
         os_recentes = todas_os.order_by(OrdemServico.data_abertura.desc()).limit(8).all()
 
