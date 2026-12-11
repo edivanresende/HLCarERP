@@ -690,159 +690,159 @@ def dashboard():
             except Exception:
                 return 0.0
 
-        total_clientes = Cliente.query.filter_by(empresa_id=eid).count()
-        total_veiculos = Veiculo.query.filter_by(empresa_id=eid).count()
+    total_clientes = Cliente.query.filter_by(empresa_id=eid).count()
+    total_veiculos = Veiculo.query.filter_by(empresa_id=eid).count()
 
-        todas_os = OrdemServico.query.filter_by(empresa_id=eid)
-        q_os = todas_os.filter(
-            OrdemServico.data_abertura >= d_ini,
-            OrdemServico.data_abertura < d_fim,
+    todas_os = OrdemServico.query.filter_by(empresa_id=eid)
+    q_os = todas_os.filter(
+        OrdemServico.data_abertura >= d_ini,
+        OrdemServico.data_abertura < d_fim,
+    )
+    os_periodo = q_os.all()
+
+    total_os = todas_os.count()
+    os_abertas = todas_os.filter(
+        func.upper(OrdemServico.status).in_(["ABERTA", "EM ANDAMENTO", "ANDAMENTO", "ORCAMENTO", "ORÇAMENTO"])
+    ).count()
+    os_concluidas = q_os.filter(
+        func.upper(OrdemServico.status).in_(["CONCLUIDA", "CONCLUÍDA", "FINALIZADA", "FECHADA"])
+    ).count()
+
+    receita_servicos = sum(_f(getattr(o, "valor_servicos", 0)) for o in os_periodo)
+    receita_pecas_os = sum(_f(getattr(o, "valor_produtos", 0)) for o in os_periodo)
+    faturamento_os = sum(_f(getattr(o, "valor_total", 0)) for o in os_periodo)
+    if faturamento_os == 0:
+        faturamento_os = receita_servicos + receita_pecas_os
+
+    faturamento_vendas = 0.0
+    qtd_vendas = 0
+    try:
+        qv = VendaRapida.query.filter(
+            VendaRapida.empresa_id == eid,
+            VendaRapida.data_venda >= d_ini,
+            VendaRapida.data_venda < d_fim,
         )
-        os_periodo = q_os.all()
+        vendas = qv.all()
+        qtd_vendas = len(vendas)
+        faturamento_vendas = sum(_f(getattr(v, "valor_total", 0)) for v in vendas)
+    except Exception as e:
+        print("Erro vendas dashboard:", e)
 
-        total_os = todas_os.count()
-        os_abertas = todas_os.filter(
-            func.upper(OrdemServico.status).in_(["ABERTA", "EM ANDAMENTO", "ANDAMENTO", "ORCAMENTO", "ORÇAMENTO"])
-        ).count()
-        os_concluidas = q_os.filter(
-            func.upper(OrdemServico.status).in_(["CONCLUIDA", "CONCLUÍDA", "FINALIZADA", "FECHADA"])
-        ).count()
+    faturamento_total = faturamento_os + faturamento_vendas
+    ticket_medio = (faturamento_os / len(os_periodo)) if os_periodo else 0
 
-        receita_servicos = sum(_f(getattr(o, "valor_servicos", 0)) for o in os_periodo)
-        receita_pecas_os = sum(_f(getattr(o, "valor_produtos", 0)) for o in os_periodo)
-        faturamento_os = sum(_f(getattr(o, "valor_total", 0)) for o in os_periodo)
-        if faturamento_os == 0:
-            faturamento_os = receita_servicos + receita_pecas_os
+    lucro_estoque = lucro_parceiro = 0.0
+    receita_estoque = receita_parceiro = 0.0
+    custo_estoque = custo_parceiro = 0.0
 
-        faturamento_vendas = 0.0
-        qtd_vendas = 0
-        try:
-            qv = VendaRapida.query.filter(
+    try:
+        itens_os = (
+            db.session.query(ItemOrdemServico)
+            .join(OrdemServico, ItemOrdemServico.ordem_servico_id == OrdemServico.id)
+            .filter(
+                OrdemServico.empresa_id == eid,
+                OrdemServico.data_abertura >= d_ini,
+                OrdemServico.data_abertura < d_fim,
+            )
+            .all()
+        )
+        for item in itens_os:
+            venda = _f(getattr(item, "valor_total", 0))
+            if venda == 0:
+                venda = _f(getattr(item, "valor_unitario", 0)) * _f(getattr(item, "quantidade", 1))
+            custo = _f(getattr(item, "custo_unitario", 0)) * _f(getattr(item, "quantidade", 1) or 1)
+            origem = str(getattr(item, "origem", "") or "").upper()
+            if origem in ("ESTOQUE", "PROPRIO", "PRÓPRIO", ""):
+                lucro_estoque += (venda - custo)
+                receita_estoque += venda
+                custo_estoque += custo
+            else:
+                lucro_parceiro += (venda - custo)
+                receita_parceiro += venda
+                custo_parceiro += custo
+    except Exception as e:
+        print("Erro itens OS:", e)
+
+    try:
+        itens_vr = (
+            db.session.query(ItemVendaRapida)
+            .join(VendaRapida)
+            .filter(
                 VendaRapida.empresa_id == eid,
                 VendaRapida.data_venda >= d_ini,
                 VendaRapida.data_venda < d_fim,
             )
-            vendas = qv.all()
-            qtd_vendas = len(vendas)
-            faturamento_vendas = sum(_f(getattr(v, "valor_total", 0)) for v in vendas)
-        except Exception as e:
-            print("Erro vendas dashboard:", e)
+            .all()
+        )
+        for item in itens_vr:
+            venda = _f(getattr(item, "valor_total", 0))
+            custo = _f(getattr(item, "custo_unitario", 0)) * _f(getattr(item, "quantidade", 1) or 1)
+            origem = str(getattr(item, "origem", "") or "").upper()
+            if origem in ("ESTOQUE", "PROPRIO", "PRÓPRIO", ""):
+                lucro_estoque += (venda - custo)
+                receita_estoque += venda
+                custo_estoque += custo
+            else:
+                lucro_parceiro += (venda - custo)
+                receita_parceiro += venda
+                custo_parceiro += custo
+    except Exception as e:
+        print("Erro itens VR:", e)
 
-        faturamento_total = faturamento_os + faturamento_vendas
-        ticket_medio = (faturamento_os / len(os_periodo)) if os_periodo else 0
+    lucro_pecas_total = lucro_estoque + lucro_parceiro
+    lucro_servicos = receita_servicos
+    lucro_geral = lucro_pecas_total + lucro_servicos
 
-        lucro_estoque = lucro_parceiro = 0.0
-        receita_estoque = receita_parceiro = 0.0
-        custo_estoque = custo_parceiro = 0.0
+    gastos_compras = 0.0
+    try:
+        for c in Compra.query.filter(
+            Compra.empresa_id == eid,
+            Compra.data_entrada >= d_ini,
+            Compra.data_entrada < d_fim,
+        ).all():
+            gastos_compras += _f(getattr(c, "valor_total", 0))
+    except Exception as e:
+        print("Erro compras:", e)
 
-        try:
-            itens_os = (
-                db.session.query(ItemOrdemServico)
-                .join(OrdemServico, ItemOrdemServico.ordem_servico_id == OrdemServico.id)
-                .filter(
-                    OrdemServico.empresa_id == eid,
-                    OrdemServico.data_abertura >= d_ini,
-                    OrdemServico.data_abertura < d_fim,
-                )
-                .all()
-            )
-            for item in itens_os:
-                venda = _f(getattr(item, "valor_total", 0))
-                if venda == 0:
-                    venda = _f(getattr(item, "valor_unitario", 0)) * _f(getattr(item, "quantidade", 1))
-                custo = _f(getattr(item, "custo_unitario", 0)) * _f(getattr(item, "quantidade", 1) or 1)
-                origem = str(getattr(item, "origem", "") or "").upper()
-                if origem in ("ESTOQUE", "PROPRIO", "PRÓPRIO", ""):
-                    lucro_estoque += (venda - custo)
-                    receita_estoque += venda
-                    custo_estoque += custo
-                else:
-                    lucro_parceiro += (venda - custo)
-                    receita_parceiro += venda
-                    custo_parceiro += custo
-        except Exception as e:
-            print("Erro itens OS:", e)
+    resultado = lucro_geral - gastos_compras
 
-        try:
-            itens_vr = (
-                db.session.query(ItemVendaRapida)
-                .join(VendaRapida)
-                .filter(
-                    VendaRapida.empresa_id == eid,
-                    VendaRapida.data_venda >= d_ini,
-                    VendaRapida.data_venda < d_fim,
-                )
-                .all()
-            )
-            for item in itens_vr:
-                venda = _f(getattr(item, "valor_total", 0))
-                custo = _f(getattr(item, "custo_unitario", 0)) * _f(getattr(item, "quantidade", 1) or 1)
-                origem = str(getattr(item, "origem", "") or "").upper()
-                if origem in ("ESTOQUE", "PROPRIO", "PRÓPRIO", ""):
-                    lucro_estoque += (venda - custo)
-                    receita_estoque += venda
-                    custo_estoque += custo
-                else:
-                    lucro_parceiro += (venda - custo)
-                    receita_parceiro += venda
-                    custo_parceiro += custo
-        except Exception as e:
-            print("Erro itens VR:", e)
+    try:
+        estoque_baixo = Produto.query.filter(Produto.empresa_id == eid, Produto.estoque_atual <= 5).count()
+    except Exception:
+        estoque_baixo = 0
 
-        lucro_pecas_total = lucro_estoque + lucro_parceiro
-        lucro_servicos = receita_servicos
-        lucro_geral = lucro_pecas_total + lucro_servicos
+    os_antigas = todas_os.filter(
+        func.upper(OrdemServico.status) == "ABERTA",
+        func.date(OrdemServico.data_abertura) <= (date.today() - timedelta(days=7)),
+    ).count()
 
-        gastos_compras = 0.0
-        try:
-            for c in Compra.query.filter(
-                Compra.empresa_id == eid,
-                Compra.data_entrada >= d_ini,
-                Compra.data_entrada < d_fim,
-            ).all():
-                gastos_compras += _f(getattr(c, "valor_total", 0))
-        except Exception as e:
-            print("Erro compras:", e)
-
-        resultado = lucro_geral - gastos_compras
-
-        try:
-            estoque_baixo = Produto.query.filter(Produto.empresa_id == eid, Produto.estoque_atual <= 5).count()
-        except Exception:
-            estoque_baixo = 0
-
-        os_antigas = todas_os.filter(
-            func.upper(OrdemServico.status) == "ABERTA",
-            func.date(OrdemServico.data_abertura) <= (date.today() - timedelta(days=7)),
+    try:
+        os_retrabalho = todas_os.filter(
+            db.or_(OrdemServico.is_retrabalho == True, func.upper(OrdemServico.status) == "RETRABALHO")
         ).count()
+    except Exception:
+        os_retrabalho = todas_os.filter(func.upper(OrdemServico.status) == "RETRABALHO").count()
 
-        try:
-            os_retrabalho = todas_os.filter(
-                db.or_(OrdemServico.is_retrabalho == True, func.upper(OrdemServico.status) == "RETRABALHO")
-            ).count()
-        except Exception:
-            os_retrabalho = todas_os.filter(func.upper(OrdemServico.status) == "RETRABALHO").count()
-
-        ranking = []
-        try:
-            mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
-            for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
-                mid = vinculo.mecanico_id or 0
-                mec = Mecanico.query.get(mid)
-                nome = mec.nome if mec else f"ID {mid}"
-                o = vinculo.ordem_servico
-                mapa[mid]["nome"] = nome
-                mapa[mid]["qtd"] += 1
-                mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
-                if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-                    mapa[mid]["retrabalho"] += 1
-            if not mapa:
-                for o in todas_os.all():
-                    mid = getattr(o, "mecanico_id", None) or 0
-                    nome = getattr(o, "mecanico", None) or "Sem mecânico"
-                    if mid:
-                        mec = Mecanico.query.get(mid)
-                        nome = mec.nome if mec else nome
+    ranking = []
+    try:
+        mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
+        for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
+            mid = vinculo.mecanico_id or 0
+            mec = Mecanico.query.get(mid)
+            nome = mec.nome if mec else f"ID {mid}"
+            o = vinculo.ordem_servico
+            mapa[mid]["nome"] = nome
+            mapa[mid]["qtd"] += 1
+            mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
+            if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
+                mapa[mid]["retrabalho"] += 1
+        if not mapa:
+            for o in todas_os.all():
+                mid = getattr(o, "mecanico_id", None) or 0
+                nome = getattr(o, "mecanico", None) or "Sem mecânico"
+                if mid:
+                    mec = Mecanico.query.get(mid)
+                    nome = mec.nome if mec else nome
                     chave = mid or nome
                     mapa[chave]["nome"] = nome
                     mapa[chave]["qtd"] += 1
