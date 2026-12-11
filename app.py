@@ -1175,7 +1175,6 @@ def dashboard():
         # --- Agendamentos hoje / amanhã ---
         agendamentos_hoje = []
         agendamentos_amanha = []
-        try:
             amanha = hoje + timedelta(days=1)
             for a in Agendamento.query.filter(Agendamento.empresa_id == eid).all():
                 data_ag = getattr(a, "data", None) or getattr(a, "data_agendamento", None)
