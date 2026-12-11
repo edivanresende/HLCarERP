@@ -849,9 +849,10 @@ def dashboard():
     mapa[chave]["faturamento"] += _f(getattr(o, "valor_total", 0))
     if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
     mapa[chave]["retrabalho"] += 1
-    ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
     except Exception as e:
     print("Erro ranking:", e)
+    ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
+    
 
         os_recentes = todas_os.order_by(OrdemServico.data_abertura.desc()).limit(8).all()
 
