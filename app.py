@@ -671,7 +671,6 @@ def dashboard():
         return redirect("/login")
     if session.get("usuario_perfil") == "MECANICO":
         return redirect("/ordens")
-    try:
         from collections import defaultdict
 
         data_ini = request.args.get("data_ini") or date.today().replace(day=1).isoformat()
@@ -1201,9 +1200,6 @@ def dashboard():
                     agendamentos_amanha.append(item)
 
     except Exception as e:
-    print("Erro no dashboard:", e)
-    db.session.rollback()
-    return "Erro ao carregar dashboard. Tente novamente.", 500
 
     return render_template(
         "dashboard.html",
