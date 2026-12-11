@@ -1173,30 +1173,30 @@ def dashboard():
             print("Erro comissões:", e)
 
         # --- Agendamentos hoje / amanhã ---
-    agendamentos_hoje = []
-    agendamentos_amanha = []
-    amanha = hoje + timedelta(days=1)
-        for a in Agendamento.query.filter(Agendamento.empresa_id == eid).all():
-        data_ag = getattr(a, "data", None) or getattr(a, "data_agendamento", None)
-        if not data_ag:
-            continue
-        if hasattr(data_ag, "date"):
-            data_ag = data_ag.date()
-        cliente_nome = "-"
-        if getattr(a, "cliente_id", None):
-            c = Cliente.query.get(a.cliente_id)
-            if c:
-                cliente_nome = c.nome
-        item = {
-            "hora": getattr(a, "hora", None) or getattr(a, "horario", "") or "",
-            "cliente": cliente_nome,
-            "placa": getattr(a, "placa", "") or "",
-            "obs": getattr(a, "observacao", None) or getattr(a, "observacoes", "") or "",
-        }
-        if data_ag == hoje:
-            agendamentos_hoje.append(item)
-        elif data_ag == amanha:
-            agendamentos_amanha.append(item)
+    #agendamentos_hoje = []
+    #agendamentos_amanha = []
+    #amanha = hoje + timedelta(days=1)
+        #for a in Agendamento.query.filter(Agendamento.empresa_id == eid).all():
+        #data_ag = getattr(a, "data", None) or getattr(a, "data_agendamento", None)
+        #if not data_ag:
+            #continue
+        #if hasattr(data_ag, "date"):
+            #data_ag = data_ag.date()
+        #cliente_nome = "-"
+        #if getattr(a, "cliente_id", None):
+            #c = Cliente.query.get(a.cliente_id)
+            #if c:
+                #cliente_nome = c.nome
+        #item = {
+            #"hora": getattr(a, "hora", None) or getattr(a, "horario", "") or "",
+            #"cliente": cliente_nome,
+            #"placa": getattr(a, "placa", "") or "",
+            #"obs": getattr(a, "observacao", None) or getattr(a, "observacoes", "") or "",
+        #}
+        #if data_ag == hoje:
+            #agendamentos_hoje.append(item)
+        #elif data_ag == amanha:
+            #agendamentos_amanha.append(item)
 
 
     return render_template(
