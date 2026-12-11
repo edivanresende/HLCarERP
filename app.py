@@ -684,7 +684,7 @@ def dashboard():
     data_ini = d_ini.date().isoformat()
     data_fim = date.today().isoformat()
 
-        def _f(v):
+    def _f(v):
             try:
                 return float(v or 0)
             except Exception:
