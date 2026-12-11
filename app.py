@@ -1592,6 +1592,7 @@ def veiculos():
     eid = empresa_atual()
     if not eid:
         return redirect("/login")
+    db.session.rollback()    
     lista_veiculos = Veiculo.query.filter_by(empresa_id=eid).order_by(Veiculo.placa).all()
     return render_template("veiculos.html", veiculos=lista_veiculos)
 
