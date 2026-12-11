@@ -672,7 +672,7 @@ def dashboard():
     eid = empresa_atual()
     if not eid:
         return redirect("/login")
-    db.session.rollback()    
+    db.session.rollback()
     if session.get("usuario_perfil") == "MECANICO":
         return redirect("/ordens")
 
@@ -731,6 +731,7 @@ def dashboard():
         qtd_vendas = len(vendas)
         faturamento_vendas = sum(_f(getattr(v, "valor_total", 0)) for v in vendas)
     except Exception as e:
+        db.session.rollback()
         print("Erro vendas dashboard:", e)
 
     faturamento_total = faturamento_os + faturamento_vendas
@@ -766,6 +767,7 @@ def dashboard():
                 receita_parceiro += venda
                 custo_parceiro += custo
     except Exception as e:
+        db.session.rollback()
         print("Erro itens OS:", e)
 
     try:
@@ -792,6 +794,7 @@ def dashboard():
                 receita_parceiro += venda
                 custo_parceiro += custo
     except Exception as e:
+        db.session.rollback()
         print("Erro itens VR:", e)
 
     lucro_pecas_total = lucro_estoque + lucro_parceiro
@@ -807,6 +810,7 @@ def dashboard():
         ).all():
             gastos_compras += _f(getattr(c, "valor_total", 0))
     except Exception as e:
+        db.session.rollback()
         print("Erro compras:", e)
 
     resultado = lucro_geral - gastos_compras
@@ -814,6 +818,7 @@ def dashboard():
     try:
         estoque_baixo = Produto.query.filter(Produto.empresa_id == eid, Produto.estoque_atual <= 5).count()
     except Exception:
+        db.session.rollback()
         estoque_baixo = 0
 
     os_antigas = todas_os.filter(
@@ -826,6 +831,7 @@ def dashboard():
             db.or_(OrdemServico.is_retrabalho == True, func.upper(OrdemServico.status) == "RETRABALHO")
         ).count()
     except Exception:
+        db.session.rollback()
         os_retrabalho = todas_os.filter(func.upper(OrdemServico.status) == "RETRABALHO").count()
 
     ranking = []
@@ -843,6 +849,7 @@ def dashboard():
                 mapa[mid]["retrabalho"] += 1
         ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
     except Exception as e:
+        db.session.rollback()
         print("Erro ranking:", e)
         ranking = []
 
@@ -854,6 +861,7 @@ def dashboard():
             labels_status.append(st or "Sem status")
             valores_status.append(int(qtd))
     except Exception:
+        db.session.rollback()
         pass
 
     labels_meses, valores_meses = [], []
@@ -867,6 +875,7 @@ def dashboard():
             labels_meses.append(mes or "")
             valores_meses.append(float(valor or 0))
     except Exception as e:
+        db.session.rollback()
         print("Erro grafico:", e)
 
     hoje = date.today()
@@ -898,6 +907,7 @@ def dashboard():
             elif venc <= em_30:
                 receber_30 += valor_aberto
     except Exception as e:
+        db.session.rollback()
         print("Erro contas receber dashboard:", e)
 
     pagar_vencidas = 0.0
@@ -925,6 +935,7 @@ def dashboard():
             elif venc <= em_30:
                 pagar_30 += valor_aberto
     except Exception as e:
+        db.session.rollback()
         print("Erro contas pagar dashboard:", e)
 
     caixa_entradas = 0.0
@@ -947,6 +958,7 @@ def dashboard():
                 else:
                     caixa_saidas += abs(v)
     except Exception as e:
+        db.session.rollback()
         print("Erro caixa dashboard:", e)
     caixa_saldo = caixa_entradas - caixa_saidas
 
@@ -955,6 +967,7 @@ def dashboard():
         faturado_base = faturamento_total if faturamento_total > 0 else 1
         inadimplencia_pct = (inadimplencia_valor / faturado_base) * 100
     except Exception:
+        db.session.rollback()
         inadimplencia_pct = 0.0
 
     os_paradas_7 = 0
@@ -980,6 +993,7 @@ def dashboard():
                 os_paradas_7 += 1
                 valor_preso_7 += vt
     except Exception as e:
+        db.session.rollback()
         print("Erro OS paradas:", e)
 
     try:
@@ -1005,6 +1019,7 @@ def dashboard():
             ).all():
                 fat_mes_atual += _f(getattr(v, "valor_total", 0))
         except Exception:
+            db.session.rollback()
             pass
 
         fat_mes_anterior = 0.0
@@ -1022,6 +1037,7 @@ def dashboard():
             ).all():
                 fat_mes_anterior += _f(getattr(v, "valor_total", 0))
         except Exception:
+            db.session.rollback()
             pass
 
         if fat_mes_anterior > 0:
@@ -1030,6 +1046,7 @@ def dashboard():
             variacao_mes_pct = 100.0 if fat_mes_atual > 0 else 0.0
         variacao_mes_valor = fat_mes_atual - fat_mes_anterior
     except Exception as e:
+        db.session.rollback()
         print("Erro comparativo mês:", e)
         fat_mes_atual = fat_mes_anterior = variacao_mes_pct = variacao_mes_valor = 0.0
 
@@ -1061,6 +1078,7 @@ def dashboard():
             mapa_prod[chave]["faturamento"] += fat
         top_produtos = sorted(mapa_prod.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
     except Exception as e:
+        db.session.rollback()
         print("Erro top produtos:", e)
 
     produtos_criticos = []
@@ -1076,6 +1094,7 @@ def dashboard():
                 })
         produtos_criticos = produtos_criticos[:8]
     except Exception as e:
+        db.session.rollback()
         print("Erro estoque crítico:", e)
 
     try:
@@ -1084,6 +1103,7 @@ def dashboard():
         else:
             margem_pecas_pct = 0.0
     except Exception:
+        db.session.rollback()
         margem_pecas_pct = 0.0
 
     top_clientes = []
@@ -1099,6 +1119,7 @@ def dashboard():
             mapa_cli[cid]["faturamento"] += _f(getattr(o, "valor_total", 0))
         top_clientes = sorted(mapa_cli.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
     except Exception as e:
+        db.session.rollback()
         print("Erro top clientes:", e)
 
     comissoes = []
@@ -1123,6 +1144,7 @@ def dashboard():
         comissoes = sorted(mapa_com.values(), key=lambda x: x["comissao"], reverse=True)
         total_comissoes = sum(c["comissao"] for c in comissoes)
     except Exception as e:
+        db.session.rollback()
         print("Erro comissões:", e)
 
     agendamentos_hoje = []
