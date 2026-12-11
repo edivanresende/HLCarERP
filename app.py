@@ -825,17 +825,17 @@ def dashboard():
 
     ranking = []
     #try:
-        mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
-        for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
-            mid = vinculo.mecanico_id or 0
-            mec = Mecanico.query.get(mid)
-            nome = mec.nome if mec else f"ID {mid}"
-            o = vinculo.ordem_servico
-            mapa[mid]["nome"] = nome
-            mapa[mid]["qtd"] += 1
-            mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
-            if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-                mapa[mid]["retrabalho"] += 1
+    mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
+    for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
+    mid = vinculo.mecanico_id or 0
+    mec = Mecanico.query.get(mid)
+    nome = mec.nome if mec else f"ID {mid}"
+    o = vinculo.ordem_servico
+    mapa[mid]["nome"] = nome
+    mapa[mid]["qtd"] += 1
+    mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
+    if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
+    mapa[mid]["retrabalho"] += 1
     if not mapa:
     for o in todas_os.all():
     mid = getattr(o, "mecanico_id", None) or 0
