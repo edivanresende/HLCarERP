@@ -835,7 +835,7 @@ def dashboard():
         mapa[mid]["qtd"] += 1
         mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
         if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-        mapa[mid]["retrabalho"] += 1
+            mapa[mid]["retrabalho"] += 1
         if not mapa:
         for o in todas_os.all():
         mid = getattr(o, "mecanico_id", None) or 0
