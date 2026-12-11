@@ -1199,7 +1199,6 @@ def dashboard():
                 elif data_ag == amanha:
                     agendamentos_amanha.append(item)
 
-    except Exception as e:
 
     return render_template(
         "dashboard.html",
