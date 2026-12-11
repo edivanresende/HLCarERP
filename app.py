@@ -671,6 +671,7 @@ def dashboard():
         return redirect("/login")
     if session.get("usuario_perfil") == "MECANICO":
         return redirect("/ordens")
+
     data_ini = request.args.get("data_ini") or date.today().replace(day=1).isoformat()
     data_fim = request.args.get("data_fim") or date.today().isoformat()
     from collections import defaultdict
@@ -685,10 +686,10 @@ def dashboard():
     data_fim = date.today().isoformat()
 
     def _f(v):
-            try:
-                return float(v or 0)
-            except Exception:
-                return 0.0
+        try:
+            return float(v or 0)
+        except Exception:
+            return 0.0
 
     total_clientes = Cliente.query.filter_by(empresa_id=eid).count()
     total_veiculos = Veiculo.query.filter_by(empresa_id=eid).count()
@@ -824,381 +825,304 @@ def dashboard():
         os_retrabalho = todas_os.filter(func.upper(OrdemServico.status) == "RETRABALHO").count()
 
     ranking = []
-    #try:
-    mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
-    for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
-        mid = vinculo.mecanico_id or 0
-        mec = Mecanico.query.get(mid)
-        nome = mec.nome if mec else f"ID {mid}"
-        o = vinculo.ordem_servico
-        mapa[mid]["nome"] = nome
-        mapa[mid]["qtd"] += 1
-        mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
-        if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-            mapa[mid]["retrabalho"] += 1
-        if not mapa:
-        for o in todas_os.all():
-        mid = getattr(o, "mecanico_id", None) or 0
-        nome = getattr(o, "mecanico", None) or "Sem mecânico"
-        if mid:
-        mec = Mecanico.query.get(mid)
-        nome = mec.nome if mec else nome
-        chave = mid or nome
-        mapa[chave]["nome"] = nome
-        mapa[chave]["qtd"] += 1
-        mapa[chave]["faturamento"] += _f(getattr(o, "valor_total", 0))
-        if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
-        mapa[chave]["retrabalho"] += 1
-        except Exception as e:
-        print("Erro ranking:", e)
+    try:
+        mapa = defaultdict(lambda: {"qtd": 0, "faturamento": 0.0, "retrabalho": 0, "nome": "Sem mecânico"})
+        for vinculo in OrdemServicoMecanico.query.join(OrdemServico).filter(OrdemServico.empresa_id == eid).all():
+            mid = vinculo.mecanico_id or 0
+            mec = Mecanico.query.get(mid)
+            nome = mec.nome if mec else f"ID {mid}"
+            o = vinculo.ordem_servico
+            mapa[mid]["nome"] = nome
+            mapa[mid]["qtd"] += 1
+            mapa[mid]["faturamento"] += _f(getattr(o, "valor_total", 0))
+            if getattr(o, "is_retrabalho", False) or str(getattr(o, "status", "")).upper() == "RETRABALHO":
+                mapa[mid]["retrabalho"] += 1
         ranking = sorted(mapa.values(), key=lambda x: x["faturamento"], reverse=True)
-    
+    except Exception as e:
+        print("Erro ranking:", e)
+        ranking = []
 
-        os_recentes = todas_os.order_by(OrdemServico.data_abertura.desc()).limit(8).all()
+    os_recentes = todas_os.order_by(OrdemServico.data_abertura.desc()).limit(8).all()
 
-        labels_status, valores_status = [], []
+    labels_status, valores_status = [], []
+    try:
+        for st, qtd in db.session.query(OrdemServico.status, func.count(OrdemServico.id)).filter_by(empresa_id=eid).group_by(OrdemServico.status).all():
+            labels_status.append(st or "Sem status")
+            valores_status.append(int(qtd))
+    except Exception:
+        pass
+
+    labels_meses, valores_meses = [], []
+    try:
+        seis = datetime.now() - timedelta(days=180)
+        rows = db.session.query(
+            func.strftime("%Y-%m", OrdemServico.data_abertura).label("mes"),
+            func.coalesce(func.sum(OrdemServico.valor_total), 0),
+        ).filter(OrdemServico.empresa_id == eid, OrdemServico.data_abertura >= seis).group_by("mes").order_by("mes").all()
+        for mes, valor in rows:
+            labels_meses.append(mes or "")
+            valores_meses.append(float(valor or 0))
+    except Exception as e:
+        print("Erro grafico:", e)
+
+    hoje = date.today()
+    em_7 = hoje + timedelta(days=7)
+    em_30 = hoje + timedelta(days=30)
+
+    receber_vencidas = 0.0
+    receber_7 = 0.0
+    receber_30 = 0.0
+    receber_total_pendente = 0.0
+    try:
+        for cr in ContaReceber.query.filter(
+            ContaReceber.empresa_id == eid,
+            ContaReceber.status.in_(["PENDENTE", "PARCIAL", "ABERTA"]),
+        ).all():
+            valor_aberto = _f(getattr(cr, "valor", 0)) - _f(getattr(cr, "valor_recebido", 0))
+            if valor_aberto <= 0:
+                continue
+            receber_total_pendente += valor_aberto
+            venc = getattr(cr, "data_vencimento", None)
+            if not venc:
+                continue
+            if hasattr(venc, "date"):
+                venc = venc.date()
+            if venc < hoje:
+                receber_vencidas += valor_aberto
+            elif venc <= em_7:
+                receber_7 += valor_aberto
+            elif venc <= em_30:
+                receber_30 += valor_aberto
+    except Exception as e:
+        print("Erro contas receber dashboard:", e)
+
+    pagar_vencidas = 0.0
+    pagar_7 = 0.0
+    pagar_30 = 0.0
+    pagar_total_pendente = 0.0
+    try:
+        for cp in ContaPagar.query.filter(
+            ContaPagar.empresa_id == eid,
+            ContaPagar.status.in_(["PENDENTE", "PARCIAL", "ABERTA"]),
+        ).all():
+            valor_aberto = _f(getattr(cp, "valor", 0)) - _f(getattr(cp, "valor_pago", 0))
+            if valor_aberto <= 0:
+                continue
+            pagar_total_pendente += valor_aberto
+            venc = getattr(cp, "data_vencimento", None)
+            if not venc:
+                continue
+            if hasattr(venc, "date"):
+                venc = venc.date()
+            if venc < hoje:
+                pagar_vencidas += valor_aberto
+            elif venc <= em_7:
+                pagar_7 += valor_aberto
+            elif venc <= em_30:
+                pagar_30 += valor_aberto
+    except Exception as e:
+        print("Erro contas pagar dashboard:", e)
+
+    caixa_entradas = 0.0
+    caixa_saidas = 0.0
+    try:
+        for cx in Caixa.query.filter(
+            Caixa.empresa_id == eid,
+            Caixa.data_movimento >= d_ini,
+            Caixa.data_movimento < d_fim,
+        ).all():
+            v = _f(getattr(cx, "valor", 0))
+            tipo = str(getattr(cx, "tipo", "") or "").upper()
+            if tipo in ("ENTRADA", "C", "CREDITO", "CRÉDITO", "+"):
+                caixa_entradas += abs(v)
+            elif tipo in ("SAIDA", "SAÍDA", "D", "DEBITO", "DÉBITO", "-"):
+                caixa_saidas += abs(v)
+            else:
+                if v >= 0:
+                    caixa_entradas += v
+                else:
+                    caixa_saidas += abs(v)
+    except Exception as e:
+        print("Erro caixa dashboard:", e)
+    caixa_saldo = caixa_entradas - caixa_saidas
+
+    inadimplencia_valor = receber_vencidas
+    try:
+        faturado_base = faturamento_total if faturamento_total > 0 else 1
+        inadimplencia_pct = (inadimplencia_valor / faturado_base) * 100
+    except Exception:
+        inadimplencia_pct = 0.0
+
+    os_paradas_7 = 0
+    os_paradas_15 = 0
+    valor_preso_7 = 0.0
+    valor_preso_15 = 0.0
+    try:
+        limite_7 = hoje - timedelta(days=7)
+        limite_15 = hoje - timedelta(days=15)
+        for o in todas_os.filter(
+            func.upper(OrdemServico.status).in_(["ABERTA", "EM ANDAMENTO", "ANDAMENTO", "ORCAMENTO", "ORÇAMENTO", "RETRABALHO"])
+        ).all():
+            da = getattr(o, "data_abertura", None)
+            if not da:
+                continue
+            if hasattr(da, "date"):
+                da = da.date()
+            vt = _f(getattr(o, "valor_total", 0))
+            if da <= limite_15:
+                os_paradas_15 += 1
+                valor_preso_15 += vt
+            elif da <= limite_7:
+                os_paradas_7 += 1
+                valor_preso_7 += vt
+    except Exception as e:
+        print("Erro OS paradas:", e)
+
+    try:
+        mes_atual_ini = hoje.replace(day=1)
+        if mes_atual_ini.month == 1:
+            mes_ant_ini = mes_atual_ini.replace(year=mes_atual_ini.year - 1, month=12)
+        else:
+            mes_ant_ini = mes_atual_ini.replace(month=mes_atual_ini.month - 1)
+        mes_ant_fim = mes_atual_ini
+
+        fat_mes_atual = 0.0
+        for o in OrdemServico.query.filter(
+            OrdemServico.empresa_id == eid,
+            OrdemServico.data_abertura >= datetime.combine(mes_atual_ini, datetime.min.time()),
+            OrdemServico.data_abertura < datetime.combine(hoje + timedelta(days=1), datetime.min.time()),
+        ).all():
+            fat_mes_atual += _f(getattr(o, "valor_total", 0))
         try:
-            for st, qtd in db.session.query(OrdemServico.status, func.count(OrdemServico.id)).filter_by(empresa_id=eid).group_by(OrdemServico.status).all():
-                labels_status.append(st or "Sem status")
-                valores_status.append(int(qtd))
+            for v in VendaRapida.query.filter(
+                VendaRapida.empresa_id == eid,
+                VendaRapida.data_venda >= datetime.combine(mes_atual_ini, datetime.min.time()),
+                VendaRapida.data_venda < datetime.combine(hoje + timedelta(days=1), datetime.min.time()),
+            ).all():
+                fat_mes_atual += _f(getattr(v, "valor_total", 0))
         except Exception:
             pass
 
-        labels_meses, valores_meses = [], []
+        fat_mes_anterior = 0.0
+        for o in OrdemServico.query.filter(
+            OrdemServico.empresa_id == eid,
+            OrdemServico.data_abertura >= datetime.combine(mes_ant_ini, datetime.min.time()),
+            OrdemServico.data_abertura < datetime.combine(mes_ant_fim, datetime.min.time()),
+        ).all():
+            fat_mes_anterior += _f(getattr(o, "valor_total", 0))
         try:
-            seis = datetime.now() - timedelta(days=180)
-            rows = db.session.query(
-                func.strftime("%Y-%m", OrdemServico.data_abertura).label("mes"),
-                func.coalesce(func.sum(OrdemServico.valor_total), 0),
-            ).filter(OrdemServico.empresa_id == eid, OrdemServico.data_abertura >= seis).group_by("mes").order_by("mes").all()
-            for mes, valor in rows:
-                labels_meses.append(mes or "")
-                valores_meses.append(float(valor or 0))
-        except Exception as e:
-            print("Erro grafico:", e)
-                # ========== RODADA A: FINANCEIRO + OPERAÇÃO ==========
-        hoje = date.today()
-        em_7 = hoje + timedelta(days=7)
-        em_30 = hoje + timedelta(days=30)
-
-        # --- Contas a Receber ---
-        receber_vencidas = 0.0
-        receber_7 = 0.0
-        receber_30 = 0.0
-        receber_total_pendente = 0.0
-        try:
-            for cr in ContaReceber.query.filter(
-                ContaReceber.empresa_id == eid,
-                ContaReceber.status.in_(["PENDENTE", "PARCIAL", "ABERTA"]),
+            for v in VendaRapida.query.filter(
+                VendaRapida.empresa_id == eid,
+                VendaRapida.data_venda >= datetime.combine(mes_ant_ini, datetime.min.time()),
+                VendaRapida.data_venda < datetime.combine(mes_ant_fim, datetime.min.time()),
             ).all():
-                valor_aberto = _f(getattr(cr, "valor", 0)) - _f(getattr(cr, "valor_recebido", 0))
-                if valor_aberto <= 0:
-                    continue
-                receber_total_pendente += valor_aberto
-                venc = getattr(cr, "data_vencimento", None)
-                if not venc:
-                    continue
-                if hasattr(venc, "date"):
-                    venc = venc.date()
-                if venc < hoje:
-                    receber_vencidas += valor_aberto
-                elif venc <= em_7:
-                    receber_7 += valor_aberto
-                elif venc <= em_30:
-                    receber_30 += valor_aberto
-        except Exception as e:
-            print("Erro contas receber dashboard:", e)
-
-        # --- Contas a Pagar ---
-        pagar_vencidas = 0.0
-        pagar_7 = 0.0
-        pagar_30 = 0.0
-        pagar_total_pendente = 0.0
-        try:
-            for cp in ContaPagar.query.filter(
-                ContaPagar.empresa_id == eid,
-                ContaPagar.status.in_(["PENDENTE", "PARCIAL", "ABERTA"]),
-            ).all():
-                valor_aberto = _f(getattr(cp, "valor", 0)) - _f(getattr(cp, "valor_pago", 0))
-                if valor_aberto <= 0:
-                    continue
-                pagar_total_pendente += valor_aberto
-                venc = getattr(cp, "data_vencimento", None)
-                if not venc:
-                    continue
-                if hasattr(venc, "date"):
-                    venc = venc.date()
-                if venc < hoje:
-                    pagar_vencidas += valor_aberto
-                elif venc <= em_7:
-                    pagar_7 += valor_aberto
-                elif venc <= em_30:
-                    pagar_30 += valor_aberto
-        except Exception as e:
-            print("Erro contas pagar dashboard:", e)
-
-        # --- Caixa do período ---
-        caixa_entradas = 0.0
-        caixa_saidas = 0.0
-        try:
-            for cx in Caixa.query.filter(
-                Caixa.empresa_id == eid,
-                Caixa.data_movimento >= d_ini,
-                Caixa.data_movimento < d_fim,
-            ).all():
-                v = _f(getattr(cx, "valor", 0))
-                tipo = str(getattr(cx, "tipo", "") or "").upper()
-                if tipo in ("ENTRADA", "C", "CREDITO", "CRÉDITO", "+"):
-                    caixa_entradas += abs(v)
-                elif tipo in ("SAIDA", "SAÍDA", "D", "DEBITO", "DÉBITO", "-"):
-                    caixa_saidas += abs(v)
-                else:
-                    if v >= 0:
-                        caixa_entradas += v
-                    else:
-                        caixa_saidas += abs(v)
-        except Exception as e:
-            print("Erro caixa dashboard:", e)
-        caixa_saldo = caixa_entradas - caixa_saidas
-
-        # --- Inadimplência ---
-        inadimplencia_valor = receber_vencidas
-        try:
-            faturado_base = faturamento_total if faturamento_total > 0 else 1
-            inadimplencia_pct = (inadimplencia_valor / faturado_base) * 100
+                fat_mes_anterior += _f(getattr(v, "valor_total", 0))
         except Exception:
-            inadimplencia_pct = 0.0
+            pass
 
-        # --- OS paradas (+7 e +15 dias) ---
-        os_paradas_7 = 0
-        os_paradas_15 = 0
-        valor_preso_7 = 0.0
-        valor_preso_15 = 0.0
-        try:
-            limite_7 = hoje - timedelta(days=7)
-            limite_15 = hoje - timedelta(days=15)
-            for o in todas_os.filter(
-                func.upper(OrdemServico.status).in_(["ABERTA", "EM ANDAMENTO", "ANDAMENTO", "ORCAMENTO", "ORÇAMENTO", "RETRABALHO"])
-            ).all():
-                da = getattr(o, "data_abertura", None)
-                if not da:
-                    continue
-                if hasattr(da, "date"):
-                    da = da.date()
-                vt = _f(getattr(o, "valor_total", 0))
-                if da <= limite_15:
-                    os_paradas_15 += 1
-                    valor_preso_15 += vt
-                elif da <= limite_7:
-                    os_paradas_7 += 1
-                    valor_preso_7 += vt
-        except Exception as e:
-            print("Erro OS paradas:", e)
+        if fat_mes_anterior > 0:
+            variacao_mes_pct = ((fat_mes_atual - fat_mes_anterior) / fat_mes_anterior) * 100
+        else:
+            variacao_mes_pct = 100.0 if fat_mes_atual > 0 else 0.0
+        variacao_mes_valor = fat_mes_atual - fat_mes_anterior
+    except Exception as e:
+        print("Erro comparativo mês:", e)
+        fat_mes_atual = fat_mes_anterior = variacao_mes_pct = variacao_mes_valor = 0.0
 
-        # --- Comparativo mês anterior ---
-        try:
-            mes_atual_ini = hoje.replace(day=1)
-            if mes_atual_ini.month == 1:
-                mes_ant_ini = mes_atual_ini.replace(year=mes_atual_ini.year - 1, month=12)
-            else:
-                mes_ant_ini = mes_atual_ini.replace(month=mes_atual_ini.month - 1)
-            mes_ant_fim = mes_atual_ini
-
-            fat_mes_atual = 0.0
-            for o in OrdemServico.query.filter(
-                OrdemServico.empresa_id == eid,
-                OrdemServico.data_abertura >= datetime.combine(mes_atual_ini, datetime.min.time()),
-                OrdemServico.data_abertura < datetime.combine(hoje + timedelta(days=1), datetime.min.time()),
-            ).all():
-                fat_mes_atual += _f(getattr(o, "valor_total", 0))
-            try:
-                for v in VendaRapida.query.filter(
-                    VendaRapida.empresa_id == eid,
-                    VendaRapida.data_venda >= datetime.combine(mes_atual_ini, datetime.min.time()),
-                    VendaRapida.data_venda < datetime.combine(hoje + timedelta(days=1), datetime.min.time()),
-                ).all():
-                    fat_mes_atual += _f(getattr(v, "valor_total", 0))
-            except Exception:
-                pass
-
-            fat_mes_anterior = 0.0
-            for o in OrdemServico.query.filter(
-                OrdemServico.empresa_id == eid,
-                OrdemServico.data_abertura >= datetime.combine(mes_ant_ini, datetime.min.time()),
-                OrdemServico.data_abertura < datetime.combine(mes_ant_fim, datetime.min.time()),
-            ).all():
-                fat_mes_anterior += _f(getattr(o, "valor_total", 0))
-            try:
-                for v in VendaRapida.query.filter(
-                    VendaRapida.empresa_id == eid,
-                    VendaRapida.data_venda >= datetime.combine(mes_ant_ini, datetime.min.time()),
-                    VendaRapida.data_venda < datetime.combine(mes_ant_fim, datetime.min.time()),
-                ).all():
-                    fat_mes_anterior += _f(getattr(v, "valor_total", 0))
-            except Exception:
-                pass
-
-            if fat_mes_anterior > 0:
-                variacao_mes_pct = ((fat_mes_atual - fat_mes_anterior) / fat_mes_anterior) * 100
-            else:
-                variacao_mes_pct = 100.0 if fat_mes_atual > 0 else 0.0
-            variacao_mes_valor = fat_mes_atual - fat_mes_anterior
-        except Exception as e:
-            print("Erro comparativo mês:", e)
-            fat_mes_atual = fat_mes_anterior = variacao_mes_pct = variacao_mes_valor = 0.0
-                # ========== RODADA B: COMERCIAL + ESTOQUE + PESSOAS ==========
-        # --- Top 5 produtos mais vendidos (OS + Venda Rápida) ---
-        top_produtos = []
-        try:
-            from collections import defaultdict
-            mapa_prod = defaultdict(lambda: {"nome": "", "qtd": 0.0, "faturamento": 0.0})
-
-            for item in (
-                db.session.query(ItemOrdemServico)
-                .join(OrdemServico, ItemOrdemServico.ordem_servico_id == OrdemServico.id)
-                .filter(
-                    OrdemServico.empresa_id == eid,
-                    OrdemServico.data_abertura >= d_ini,
-                    OrdemServico.data_abertura < d_fim,
-                )
-                .all()
-            ):
-                nome = getattr(item, "descricao", None) or "Item"
-                if getattr(item, "produto_id", None):
-                    p = Produto.query.get(item.produto_id)
-                    if p:
-                        nome = getattr(p, "descricao", None) or getattr(p, "nome", None) or nome
-                qtd = _f(getattr(item, "quantidade", 1) or 1)
-                fat = _f(getattr(item, "valor_total", 0))
-                if fat == 0:
-                    fat = _f(getattr(item, "valor_unitario", 0)) * qtd
-                chave = nome.strip().upper()
-                mapa_prod[chave]["nome"] = nome
-                mapa_prod[chave]["qtd"] += qtd
-                mapa_prod[chave]["faturamento"] += fat
-
-            try:
-                for item in (
-                    db.session.query(ItemVendaRapida)
-                    .join(VendaRapida)
-                    .filter(
-                        VendaRapida.empresa_id == eid,
-                        VendaRapida.data_venda >= d_ini,
-                        VendaRapida.data_venda < d_fim,
-                    )
-                    .all()
-                ):
-                    nome = getattr(item, "descricao", None) or "Item"
-                    if getattr(item, "produto_id", None):
-                        p = Produto.query.get(item.produto_id)
-                        if p:
-                            nome = getattr(p, "descricao", None) or getattr(p, "nome", None) or nome
-                    qtd = _f(getattr(item, "quantidade", 1) or 1)
-                    fat = _f(getattr(item, "valor_total", 0))
-                    chave = nome.strip().upper()
-                    mapa_prod[chave]["nome"] = nome
-                    mapa_prod[chave]["qtd"] += qtd
-                    mapa_prod[chave]["faturamento"] += fat
-            except Exception:
-                pass
-
-            top_produtos = sorted(mapa_prod.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
-        except Exception as e:
-            print("Erro top produtos:", e)
-
-        # --- Estoque crítico (lista) ---
-        produtos_criticos = []
-        try:
-            for p in Produto.query.filter(Produto.empresa_id == eid).order_by(Produto.estoque_atual.asc()).limit(20).all():
-                estoque = _f(getattr(p, "estoque_atual", 0))
-                minimo = _f(getattr(p, "estoque_minimo", 5) or 5)
-                if estoque <= minimo:
-                    produtos_criticos.append({
-                        "nome": getattr(p, "descricao", None) or getattr(p, "nome", None) or f"ID {p.id}",
-                        "estoque": estoque,
-                        "minimo": minimo,
-                    })
-            produtos_criticos = produtos_criticos[:8]
-        except Exception as e:
-            print("Erro estoque crítico:", e)
-
-        # --- Margem média de peças (%) ---
-        try:
-            if (receita_estoque + receita_parceiro) > 0:
-                margem_pecas_pct = (lucro_pecas_total / (receita_estoque + receita_parceiro)) * 100
-            else:
-                margem_pecas_pct = 0.0
-        except Exception:
-            margem_pecas_pct = 0.0
-
-        # --- Top 5 clientes por faturamento ---
-        top_clientes = []
-        try:
-            mapa_cli = defaultdict(lambda: {"nome": "", "qtd_os": 0, "faturamento": 0.0})
-            for o in os_periodo:
-                cid = getattr(o, "cliente_id", None) or 0
-                nome = "Cliente"
-                if o.cliente:
-                    nome = o.cliente.nome or nome
-                mapa_cli[cid]["nome"] = nome
-                mapa_cli[cid]["qtd_os"] += 1
-                mapa_cli[cid]["faturamento"] += _f(getattr(o, "valor_total", 0))
-            top_clientes = sorted(mapa_cli.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
-        except Exception as e:
-            print("Erro top clientes:", e)
-
-        # --- Comissões estimadas dos mecânicos ---
-        comissoes = []
-        total_comissoes = 0.0
-        try:
-            mapa_com = defaultdict(lambda: {"nome": "", "os": 0, "comissao": 0.0})
-            for v in OrdemServicoMecanico.query.join(OrdemServico).filter(
+    top_produtos = []
+    try:
+        mapa_prod = defaultdict(lambda: {"nome": "", "qtd": 0.0, "faturamento": 0.0})
+        for item in (
+            db.session.query(ItemOrdemServico)
+            .join(OrdemServico, ItemOrdemServico.ordem_servico_id == OrdemServico.id)
+            .filter(
                 OrdemServico.empresa_id == eid,
                 OrdemServico.data_abertura >= d_ini,
                 OrdemServico.data_abertura < d_fim,
-            ).all():
-                mid = v.mecanico_id or 0
-                mec = Mecanico.query.get(mid)
-                nome = mec.nome if mec else f"ID {mid}"
-                valor_com = _f(getattr(v, "comissao", 0) or getattr(v, "valor_comissao", 0))
-                if valor_com == 0:
-                    # fallback: 10% do valor da OS se não tiver comissão cadastrada
-                    o = v.ordem_servico
-                    valor_com = _f(getattr(o, "valor_servicos", 0)) * 0.10
-                mapa_com[mid]["nome"] = nome
-                mapa_com[mid]["os"] += 1
-                mapa_com[mid]["comissao"] += valor_com
-            comissoes = sorted(mapa_com.values(), key=lambda x: x["comissao"], reverse=True)
-            total_comissoes = sum(c["comissao"] for c in comissoes)
-        except Exception as e:
-            print("Erro comissões:", e)
+            )
+            .all()
+        ):
+            nome = getattr(item, "descricao", None) or "Item"
+            if getattr(item, "produto_id", None):
+                p = Produto.query.get(item.produto_id)
+                if p:
+                    nome = getattr(p, "descricao", None) or getattr(p, "nome", None) or nome
+            qtd = _f(getattr(item, "quantidade", 1) or 1)
+            fat = _f(getattr(item, "valor_total", 0))
+            if fat == 0:
+                fat = _f(getattr(item, "valor_unitario", 0)) * qtd
+            chave = nome.strip().upper()
+            mapa_prod[chave]["nome"] = nome
+            mapa_prod[chave]["qtd"] += qtd
+            mapa_prod[chave]["faturamento"] += fat
+        top_produtos = sorted(mapa_prod.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
+    except Exception as e:
+        print("Erro top produtos:", e)
 
-        # --- Agendamentos hoje / amanhã ---
-    #agendamentos_hoje = []
-    #agendamentos_amanha = []
-    #amanha = hoje + timedelta(days=1)
-        #for a in Agendamento.query.filter(Agendamento.empresa_id == eid).all():
-        #data_ag = getattr(a, "data", None) or getattr(a, "data_agendamento", None)
-        #if not data_ag:
-            #continue
-        #if hasattr(data_ag, "date"):
-            #data_ag = data_ag.date()
-        #cliente_nome = "-"
-        #if getattr(a, "cliente_id", None):
-            #c = Cliente.query.get(a.cliente_id)
-            #if c:
-                #cliente_nome = c.nome
-        #item = {
-            #"hora": getattr(a, "hora", None) or getattr(a, "horario", "") or "",
-            #"cliente": cliente_nome,
-            #"placa": getattr(a, "placa", "") or "",
-            #"obs": getattr(a, "observacao", None) or getattr(a, "observacoes", "") or "",
-        #}
-        #if data_ag == hoje:
-            #agendamentos_hoje.append(item)
-        #elif data_ag == amanha:
-            #agendamentos_amanha.append(item)
+    produtos_criticos = []
+    try:
+        for p in Produto.query.filter(Produto.empresa_id == eid).order_by(Produto.estoque_atual.asc()).limit(20).all():
+            estoque = _f(getattr(p, "estoque_atual", 0))
+            minimo = _f(getattr(p, "estoque_minimo", 5) or 5)
+            if estoque <= minimo:
+                produtos_criticos.append({
+                    "nome": getattr(p, "descricao", None) or getattr(p, "nome", None) or f"ID {p.id}",
+                    "estoque": estoque,
+                    "minimo": minimo,
+                })
+        produtos_criticos = produtos_criticos[:8]
+    except Exception as e:
+        print("Erro estoque crítico:", e)
 
+    try:
+        if (receita_estoque + receita_parceiro) > 0:
+            margem_pecas_pct = (lucro_pecas_total / (receita_estoque + receita_parceiro)) * 100
+        else:
+            margem_pecas_pct = 0.0
+    except Exception:
+        margem_pecas_pct = 0.0
+
+    top_clientes = []
+    try:
+        mapa_cli = defaultdict(lambda: {"nome": "", "qtd_os": 0, "faturamento": 0.0})
+        for o in os_periodo:
+            cid = getattr(o, "cliente_id", None) or 0
+            nome = "Cliente"
+            if o.cliente:
+                nome = o.cliente.nome or nome
+            mapa_cli[cid]["nome"] = nome
+            mapa_cli[cid]["qtd_os"] += 1
+            mapa_cli[cid]["faturamento"] += _f(getattr(o, "valor_total", 0))
+        top_clientes = sorted(mapa_cli.values(), key=lambda x: x["faturamento"], reverse=True)[:5]
+    except Exception as e:
+        print("Erro top clientes:", e)
+
+    comissoes = []
+    total_comissoes = 0.0
+    try:
+        mapa_com = defaultdict(lambda: {"nome": "", "os": 0, "comissao": 0.0})
+        for v in OrdemServicoMecanico.query.join(OrdemServico).filter(
+            OrdemServico.empresa_id == eid,
+            OrdemServico.data_abertura >= d_ini,
+            OrdemServico.data_abertura < d_fim,
+        ).all():
+            mid = v.mecanico_id or 0
+            mec = Mecanico.query.get(mid)
+            nome = mec.nome if mec else f"ID {mid}"
+            valor_com = _f(getattr(v, "comissao", 0) or getattr(v, "valor_comissao", 0))
+            if valor_com == 0:
+                o = v.ordem_servico
+                valor_com = _f(getattr(o, "valor_servicos", 0)) * 0.10
+            mapa_com[mid]["nome"] = nome
+            mapa_com[mid]["os"] += 1
+            mapa_com[mid]["comissao"] += valor_com
+        comissoes = sorted(mapa_com.values(), key=lambda x: x["comissao"], reverse=True)
+        total_comissoes = sum(c["comissao"] for c in comissoes)
+    except Exception as e:
+        print("Erro comissões:", e)
+
+    agendamentos_hoje = []
+    agendamentos_amanha = []
 
     return render_template(
         "dashboard.html",
@@ -1266,6 +1190,7 @@ def dashboard():
         agendamentos_hoje=agendamentos_hoje,
         agendamentos_amanha=agendamentos_amanha,
     )
+    
 @app.route("/dashboard/mecanicos")
 @login_required
 def dashboard_mecanicos():
