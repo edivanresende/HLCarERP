@@ -2263,6 +2263,7 @@ def editar_ordem(id):
         ordem.valor_produtos = valor_pecas
         ordem.desconto = desconto
         ordem.valor_total = total
+        adiantamento = float(request.form.get("valor_adiantamento") or 0)
         ordem.valor_adiantamento = adiantamento
         ordem.status = request.form.get("status") or "ABERTA"
 
