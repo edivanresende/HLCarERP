@@ -2057,6 +2057,9 @@ def nova_ordem():
                 desc = d["servico"]
                 if placa:
                     desc = f"{desc} - {placa}"
+                # Limita a 250 caracteres para não estourar o campo do banco
+                desc = (desc or "")[:250]
+
                 db.session.add(Agendamento(
                     mecanico_id=m.id,
                     ordem_servico_id=ordem.id,
