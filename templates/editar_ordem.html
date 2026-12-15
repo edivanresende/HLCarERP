@@ -367,10 +367,11 @@ function adicionarPeca(origem, dados) {
         '<td><input type="number" name="item_valor_unit" id="item_vu_' + id + '" value="' + (d.valor_unit || 0) + '" min="0" step="0.01" ' +
         'class="form-control form-control-sm bg-dark text-white border-secondary" oninput="recalcularLinha(' + id + ')"></td>' +
         '<td><span id="item_total_' + id + '">R$ 0,00</span></td>' +
-        '<td class="text-center"><input type="checkbox" name="item_pago" value="1" ' + (d.pago ? 'checked' : '') + '></td>' +
+        '<td class="text-center"><input type="checkbox" class="item-pago-check" name="item_pago" value="0" ' + (d.pago ? 'checked' : '') + '></td>' +
         '<td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removerPeca(' + id + ')"><i class="fa fa-times"></i></button></td>';
 
     document.getElementById('corpo-pecas').appendChild(tr);
+    atualizarIndicesPago();
     recalcularLinha(id);
 }
 
@@ -395,7 +396,16 @@ function recalcularLinha(id) {
 function removerPeca(id) {
     const row = document.getElementById('peca-row-' + id);
     if (row) row.remove();
+    atualizarIndicesPago();
     recalcularTotais();
+}
+
+function atualizarIndicesPago() {
+    const rows = document.querySelectorAll('#corpo-pecas tr');
+    rows.forEach(function (row, index) {
+        const cb = row.querySelector('.item-pago-check');
+        if (cb) cb.value = index;
+    });
 }
 
 function recalcularTotais() {
@@ -439,7 +449,13 @@ document.addEventListener('DOMContentLoaded', function () {
         adicionarServico();
     }
     pecasExistentes.forEach(function (p) { adicionarPeca(p.origem, p); });
+    atualizarIndicesPago();
     recalcularTotais();
+});
+
+// Garante os índices corretos antes de enviar
+document.getElementById('form-os').addEventListener('submit', function () {
+    atualizarIndicesPago();
 });
 </script>
 {% if so_ver %}

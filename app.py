@@ -2299,9 +2299,20 @@ def editar_ordem(id):
         qtds = request.form.getlist("item_qtd")
         valores_unit = request.form.getlist("item_valor_unit")
         custos = request.form.getlist("item_custo")
+        pagos_item = request.form.getlist("item_pago")  # só os marcados
+
+        # Cria um set com os índices que vieram marcados
+        # O HTML precisa enviar value="0", value="1", value="2"... no checkbox
+        pagos_set = set()
+        for v in pagos_item:
+            try:
+                pagos_set.add(int(v))
+            except Exception:
+                pass
 
         n = max(len(produtos_ids), len(tipos), len(descricoes), len(qtds), len(valores_unit))
-        pagos_item = request.form.getlist("item_pago")
+        total_pago_pecas = 0.0
+
         for i in range(n):
             try:
                 tipo = (tipos[i] if i < len(tipos) else "ESTOQUE") or "ESTOQUE"
@@ -2338,12 +2349,17 @@ def editar_ordem(id):
 
                 if not desc:
                     desc = "Peça"
-                # Pega o valor de compra enviado pelo formulário
+
                 try:
                     lista_compra = request.form.getlist("item_valor_compra")
                     valor_compra = float(lista_compra[i]) if i < len(lista_compra) else 0.0
                 except (IndexError, ValueError, TypeError):
                     valor_compra = 0.0
+
+                esta_pago = (i in pagos_set)
+                valor_total_item = qtd * vu
+                if esta_pago:
+                    total_pago_pecas += valor_total_item
 
                 db.session.add(ItemOrdemServico(
                     ordem_servico_id=ordem.id,
@@ -2355,11 +2371,15 @@ def editar_ordem(id):
                     custo_unitario=valor_compra,
                     valor_parceiro=valor_compra if tipo == "PARCEIRO" else 0,
                     valor_unitario=vu,
-                    valor_total=qtd * vu,
-                    pago=(i < len(pagos_item) and pagos_item[i] == "1"),
+                    valor_total=valor_total_item,
+                    pago=esta_pago,
                 ))
             except Exception as e:
                 print("Erro item OS (edit):", e)
+
+        # Soma o valor das peças pagas no adiantamento
+        adiantamento = float(request.form.get("adiantamento") or 0)
+        ordem.valor_adiantamento = adiantamento + total_pago_pecas
         km_os = int(request.form.get("km") or 0)
         vid = request.form.get("veiculo_id")
         if vid and km_os:
