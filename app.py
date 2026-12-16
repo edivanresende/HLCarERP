@@ -3606,15 +3606,20 @@ def editar_mecanico(id):
     return render_template("novo_mecanico.html", mecanico=mecanico)
 
 
-@app.route("/mecanicos/excluir/<int:id>")
+@app.route("/mecanicos/excluir/<int:id>", methods=["POST"])
 @login_required
 def excluir_mecanico(id):
     eid = empresa_atual()
     if not eid:
         return redirect("/login")
     m = Mecanico.query.filter_by(id=id, empresa_id=eid).first_or_404()
-    db.session.delete(m)
-    db.session.commit()
+    try:
+        db.session.delete(m)
+        db.session.commit()
+        flash("Mecânico excluído com sucesso!", "success")
+    except Exception:
+        db.session.rollback()
+        flash("Não é possível excluir este mecânico porque ele está vinculado a ordens de serviço ou usuários.", "danger")
     return redirect("/mecanicos")
 
 
