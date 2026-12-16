@@ -4920,7 +4920,15 @@ def cronometro_os(id):
     if ordem.status == "FINALIZADA":
         return redirect("/ordens")
     acao = request.form.get("acao")
-    mid = request.form.get("mecanico_id") or ordem.mecanico_id
+    usuario = Usuario.query.get(session.get('usuario_id'))
+mid = None
+if request.form.get("mecanico_id") and request.form.get("mecanico_id") != "None":
+    try:
+        mid = int(request.form.get("mecanico_id"))
+    except:
+        mid = None
+if mid is None:
+    mid = usuario.mecanico_id if usuario and usuario.mecanico_id else None
     motivo = request.form.get("motivo") or "Outros"
     agora = datetime.utcnow()
     abertos = ApontamentoMecanico.query.filter_by(empresa_id=eid, ordem_id=ordem.id, fim=None).all()
