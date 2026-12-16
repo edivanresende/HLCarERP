@@ -622,7 +622,9 @@ def corrigir_colunas_banco():
 with app.app_context():
     db.create_all()
     try:
-        db.engine.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS mecanico_id INTEGER')
+        with db.engine.connect() as conn:
+            conn.execute(db.text('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS mecanico_id INTEGER'))
+            conn.commit()
     except Exception:
         pass
     # corrigir_colunas_banco()
