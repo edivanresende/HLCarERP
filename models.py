@@ -68,6 +68,7 @@ class Usuario(db.Model):
     ativo = db.Column(db.Boolean, default=True, nullable=False)
     criado_em = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     alterado_em = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    mecanico_id = db.Column(db.Integer, db.ForeignKey("mecanicos.id"), nullable=True)
 
     empresa = db.relationship("Empresa")
 

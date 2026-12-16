@@ -44,12 +44,25 @@
 
                 <div class="mb-3">
                     <label class="form-label text-secondary">Perfil</label>
-                    <select name="perfil" class="form-select bg-dark text-white border-secondary">
+                    <select name="perfil" class="form-select bg-dark text-white border-secondary" id="perfil">
                         <option value="ADMIN" {{ 'selected' if usuario and usuario.perfil == 'ADMIN' else '' }}>ADMIN</option>
                         <option value="USUARIO" {{ 'selected' if usuario and usuario.perfil == 'USUARIO' else '' }}>USUARIO</option>
                         <option value="MECANICO" {{ 'selected' if usuario and usuario.perfil == 'MECANICO' else '' }}>MECANICO</option>
                         <option value="CONSULTOR" {{ 'selected' if not usuario or usuario.perfil == 'CONSULTOR' else '' }}>CONSULTOR</option>
                     </select>
+                </div>
+
+                <div class="mb-3" id="campo-mecanico">
+                    <label class="form-label text-secondary">Mecânico</label>
+                    <select name="mecanico_id" class="form-select bg-dark text-white border-secondary">
+                        <option value="">Selecione o mecânico</option>
+                        {% for m in mecanicos %}
+                            <option value="{{ m.id }}" {% if usuario and usuario.mecanico_id == m.id %}selected{% endif %}>
+                                {{ m.nome }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-secondary">Obrigatório apenas quando o perfil for MECANICO</small>
                 </div>
 
                 <div class="mb-4 form-check">

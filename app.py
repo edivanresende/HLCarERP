@@ -1786,18 +1786,15 @@ def ordens():
     perfil = (session.get("usuario_perfil") or "").upper()
     lista_ordens = []
 
-    if perfil == "MECANICO":
-        nome = (session.get("usuario_nome") or "").strip()
-        mec = Mecanico.query.filter_by(empresa_id=eid, nome=nome).first()
-        if mec:
-            ids = [
-                row.ordem_servico_id
-                for row in OrdemServicoMecanico.query.filter_by(mecanico_id=mec.id).all()
-            ]
-            if ids:
-                lista_ordens = query.filter(OrdemServico.id.in_(ids)).order_by(OrdemServico.id.desc()).all()
-    else:
-        lista_ordens = query.order_by(OrdemServico.id.desc()).all()
+if perfil == "MECANICO":
+    usuario = Usuario.query.get(session.get("usuario_id"))
+    if usuario and usuario.mecanico_id:
+        ids = [
+            row.ordem_servico_id
+            for row in OrdemServicoMecanico.query.filter_by(mecanico_id=usuario.mecanico_id).all()
+        ]
+        if ids:
+            lista_ordens = query.filter(OrdemServico.id.in_(ids)).order_by(OrdemServico.id.desc()).all()
 
     return render_template(
         "ordens.html",
@@ -3291,7 +3288,8 @@ def usuarios():
         return redirect("/login")
 
     lista = Usuario.query.filter_by(empresa_id=eid).order_by(Usuario.nome).all()
-    return render_template("usuarios.html", usuarios=lista)
+    mecanicos = Mecanico.query.filter_by(empresa_id=eid).order_by(Mecanico.nome).all()
+    return render_template("usuarios.html", usuarios=lista, mecanicos=mecanicos)
 
 
 @app.route("/usuarios/novo", methods=["GET", "POST"])
@@ -3301,16 +3299,21 @@ def novo_usuario():
         try:
             login = request.form.get("login", "").strip()
             if Usuario.query.filter_by(login=login).first():
-                return render_template("novo_usuario.html", erro="Login já existe")
+                return render_template(
+    "novo_usuario.html",
+    erro="Login já existe",
+    mecanicos=Mecanico.query.filter_by(empresa_id=session.get("empresa_id")).order_by(Mecanico.nome).all()
+)
 
             usuario = Usuario(
-                empresa_id=session.get("empresa_id") or 1,
-                nome=request.form.get("nome"),
-                login=login,
-                senha=generate_password_hash(request.form.get("senha") or "123456"),
-                email=request.form.get("email"),
-                perfil=request.form.get("perfil") or "CONSULTOR",
-                ativo=True if request.form.get("ativo") == "on" else False
+            empresa_id=session.get("empresa_id") or 1,
+            nome=request.form.get("nome"),
+            login=login,
+            senha=generate_password_hash(request.form.get("senha") or "123456"),
+            email=request.form.get("email"),
+            perfil=request.form.get("perfil") or "CONSULTOR",
+            ativo=True if request.form.get("ativo") == "on" else False,
+            mecanico_id=request.form.get("mecanico_id") or None
             )
             db.session.add(usuario)
             db.session.commit()
@@ -3318,8 +3321,15 @@ def novo_usuario():
         except Exception as e:
             db.session.rollback()
             print("Erro novo usuário:", e)
-            return render_template("novo_usuario.html", erro=str(e))
-    return render_template("novo_usuario.html")
+            return render_template(
+    "novo_usuario.html",
+    erro=str(e),
+    mecanicos=Mecanico.query.filter_by(empresa_id=session.get("empresa_id")).order_by(Mecanico.nome).all()
+)
+    return render_template(
+    "novo_usuario.html",
+    mecanicos=Mecanico.query.filter_by(empresa_id=session.get("empresa_id")).order_by(Mecanico.nome).all()
+)
 
 
 @app.route("/usuarios/editar/<int:id>", methods=["GET", "POST"])
@@ -3333,6 +3343,7 @@ def editar_usuario(id):
             usuario.email = request.form.get("email")
             usuario.perfil = request.form.get("perfil") or "CONSULTOR"
             usuario.ativo = True if request.form.get("ativo") == "on" else False
+            usuario.mecanico_id = request.form.get("mecanico_id") or None
 
             nova_senha = request.form.get("senha")
             if nova_senha:
@@ -3343,7 +3354,11 @@ def editar_usuario(id):
         except Exception as e:
             db.session.rollback()
             print("Erro editar usuário:", e)
-    return render_template("novo_usuario.html", usuario=usuario)
+    return render_template(
+    "novo_usuario.html",
+    usuario=usuario,
+    mecanicos=Mecanico.query.filter_by(empresa_id=eid).order_by(Mecanico.nome).all()
+)
 
 
 @app.route("/usuarios/resetar-senha/<int:id>")
