@@ -44,8 +44,10 @@
                     <td>
                         <a href="/mecanicos/{{ m.id }}/holerite" class="btn btn-sm btn-outline-info">Holerite</a>
                         <a href="/mecanicos/editar/{{ m.id }}" class="btn btn-sm btn-outline-warning">Editar</a>
-                        <a href="/mecanicos/excluir/{{ m.id }}" class="btn btn-sm btn-outline-danger"
-                           onclick="return confirm('Excluir este mecânico?')">Excluir</a>
+                        <form action="/mecanicos/excluir/{{ m.id }}" method="POST" style="display:inline;"
+                              onsubmit="return confirm('Excluir este mecânico?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+                        </form>
                     </td>
                 </tr>
                 {% endfor %}
