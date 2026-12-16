@@ -1793,7 +1793,8 @@ def ordens():
     lista_ordens = []
 
     if perfil == "MECANICO":
-        if usuario and usuario.mecanico_id:
+        usuario = Usuario.query.get(session.get('usuario_id'))
+if usuario and usuario.mecanico_id:
             ids = [
                 row.ordem_id
                 for row in OrdemServicoMecanico.query.filter_by(mecanico_id=usuario.mecanico_id).all()
