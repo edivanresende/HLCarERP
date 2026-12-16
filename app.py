@@ -4919,41 +4919,59 @@ def cronometro_os(id):
         return redirect("/ordens")
     if ordem.status == "FINALIZADA":
         return redirect("/ordens")
+
     acao = request.form.get("acao")
     usuario = Usuario.query.get(session.get('usuario_id'))
-mid = None
-if request.form.get("mecanico_id") and request.form.get("mecanico_id") != "None":
-    try:
-        mid = int(request.form.get("mecanico_id"))
-    except:
-        mid = None
-if mid is None:
-    mid = usuario.mecanico_id if usuario and usuario.mecanico_id else None
+
+    mid = None
+    if request.form.get("mecanico_id") and request.form.get("mecanico_id") != "None":
+        try:
+            mid = int(request.form.get("mecanico_id"))
+        except:
+            mid = None
+    if mid is None:
+        mid = usuario.mecanico_id if usuario and usuario.mecanico_id else None
+
     motivo = request.form.get("motivo") or "Outros"
     agora = datetime.utcnow()
-    abertos = ApontamentoMecanico.query.filter_by(empresa_id=eid, ordem_id=ordem.id, fim=None).all()
+
+    abertos = ApontamentoMecanico.query.filter_by(
+        empresa_id=eid, ordem_id=ordem.id, fim=None
+    ).all()
     for a in abertos:
         a.fim = agora
+
     if acao == "iniciar":
         ordem.status = "EM_EXECUCAO"
         if not ordem.data_inicio:
             ordem.data_inicio = agora
         db.session.add(ApontamentoMecanico(
-            empresa_id=eid, mecanico_id=mid, ordem_id=ordem.id,
-            tipo="TRABALHANDO", servico=ordem.servico_executado, inicio=agora,
+            empresa_id=eid,
+            mecanico_id=mid,
+            ordem_id=ordem.id,
+            tipo="TRABALHANDO",
+            servico=ordem.servico_executado,
+            inicio=agora,
         ))
         _evento(eid, ordem.id, "Serviço iniciado", "INICIO", mid)
+
     elif acao == "pausar":
         ordem.status = "AGUARDANDO"
         db.session.add(ApontamentoMecanico(
-            empresa_id=eid, mecanico_id=mid, ordem_id=ordem.id,
-            tipo="PARADO", motivo=motivo, inicio=agora,
+            empresa_id=eid,
+            mecanico_id=mid,
+            ordem_id=ordem.id,
+            tipo="PARADO",
+            motivo=motivo,
+            inicio=agora,
         ))
         _evento(eid, ordem.id, "Pausa: " + motivo, "PAUSA", mid)
+
     elif acao == "finalizar":
         ordem.status = "FINALIZADA"
         ordem.data_finalizacao = agora
         _evento(eid, ordem.id, "Serviço finalizado", "FIM", mid)
+
     db.session.commit()
     return redirect("/ordens")
 
